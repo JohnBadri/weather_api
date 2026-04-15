@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:geolocator/geolocator.dart';
@@ -16,10 +15,57 @@ class MainApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       home: Scaffold(
+        appBar: AppBar(
+          title: Text('Weather Details'),
+          centerTitle: true,
+        ),
         body: Center(
-          child: Text('${WeatherService()}'),
+          child: WeatherView(),
         ),
       ),
+    );
+  }
+}
+
+class WeatherView extends StatelessWidget {
+  WeatherView({super.key});
+
+  final weatherModel = WeatherViewModel();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: weatherModel,
+      builder: (context, child) {
+        if (weatherModel.isWaiting) {
+          return const CircularProgressIndicator();
+        }
+        if (weatherModel.errorMessage != null) {
+          return Center(child: Text(weatherModel.errorMessage!));
+        }
+        if (weatherModel.weather != null) {
+          return Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                'City name is ${weatherModel.weather!.cityName} and Country name is ${weatherModel.weather!.countryCode}',
+              ),
+              Text(
+                'Temp is ${weatherModel.weather!.degCelsius.toStringAsFixed(1)}°C',
+              ),
+              Text(
+                'Weather is ${weatherModel.weather!.weatherType} with ${weatherModel.weather!.weatherDescription}',
+              ),
+              Text('Wind speed is ${weatherModel.weather!.windSpeed}'),
+            ],
+          );
+        }
+
+        return ElevatedButton(
+          onPressed: weatherModel.loadWeather,
+          child: const Text('Get Weather'),
+        );
+      },
     );
   }
 }
@@ -93,13 +139,11 @@ class WeatherService {
 class WeatherViewModel extends ChangeNotifier {
   final WeatherService service = WeatherService();
 
-  Weather? weatherObject;
+  Weather? weather;
   bool isWaiting = false;
   String? errorMessage;
 
-  WeatherViewModel(this.weatherObject) {
-    WeatherService();
-  }
+  WeatherViewModel();
 
   Future<void> loadWeather() async {
     isWaiting = true;
@@ -107,7 +151,7 @@ class WeatherViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      weatherObject = await service.fetchWeather();
+      weather = await service.fetchWeather();
     } catch (e) {
       errorMessage = "Something went wrong: $e";
     } finally {
